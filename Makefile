@@ -1,4 +1,4 @@
-# Automatically generate lists of sources using wildcards .
+#Automatically generate lists of sources using wildcards .
 AS_SOURCES = $(wildcard kernel/core/*.asm kernel/drivers/*.asm)
 C_SOURCES = $(wildcard kernel/*.cpp kernel/core/*.cpp kernel/drivers/*.cpp)
 HEADERS = $(wildcard kernel/*.h kernel/core/*.h kernel/drivers/*.h)
@@ -12,9 +12,10 @@ ASOBJ = ${AS_SOURCES:.asm=.o}
 all : os.iso
 
 os.iso : kernel.img
-	cp $< iso
-	mkisofs -o $@ -V LiziOS -b $< iso
-
+	@if not exist iso mkdir iso 
+	copy /y kernel.img iso\
+	mkisofs -o $@ -V LiziOS -b 
+kernel.img iso
 # Run qemu to simulate booting of our code .
 run : all
 	qemu-system-x86_64 -monitor stdio -boot d -cdrom os.iso -m 1024M
@@ -22,8 +23,7 @@ run : all
 # This is the actual disk image that the computer loads ,
 # which is the combination of our compiled bootsector and kernel cat $^ > kernel.img
 kernel.img : bin/bootsect.bin bin/kernel.bin
- fsutil file createnew kernel.img 1474560
- copy/b bin\bootsect.bin + bin\kernel.bin kernel.img
+	copy/b bin\bootsect.bin + bin\kernel.bin kernel.img
 	# seek=N: skip N obs-sized (default 512b) blocks at start of output
 	
 # This builds the binary of our kernel from two object files :
@@ -39,8 +39,8 @@ bin/kernel.bin : kernel/kernel_entry.o ${ASOBJ} ${OBJ}
 %.o : %.asm
 	nasm -f elf32 $< -o $@
 # Build our kernel entry object file .
-kernel/kernel_entry.o.o : kernel/kernel_entry.asm
-	nasm -f elf32 $< -o $@
+kernel/kernel_entry.o: kernel/kernel_entry.asm
+	nasm $<-f elf32 -o $@
 
 # Assemble the boot sector to raw machine code
 # The -I options tells nasm where to find our useful assembly
@@ -50,8 +50,12 @@ bin/%.bin : boot/%.asm
 
 # Clear away all generated files . // Change it to work on windows
 clean :
-	rm -fr bin/*.bin bin/*.elf *.dis kernel.img iso/kernel.img os.iso
-	rm -fr kernel/kernel_entry.o ${OBJ} ${ASOBJ}
+	@if exist *.o del /f /q *.o
+	@if exist *.bin del /f /q *.bin
+	@if exist kernel.img del /f /q kernel.img
+	@if exist os.iso del /f /q os.iso
+	@if exist bin rmdir /s /q bin
+	@if exist iso rmdir /s /q iso
 
 # Disassemble our kernel - might be useful for debugging .
 image.dis : kernel.img
